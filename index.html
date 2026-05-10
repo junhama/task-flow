@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>task-flow - タスクフロー可視化ツール</title>
+    <meta name="description" content="タスクの依存関係をフローチャート形式で視覚化するシンプルなタスク管理ツール">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#667eea">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='80'%3E⚡%3C/text%3E%3C/svg%3E">
+    <meta name="application-name" content="task-flow">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+    <svg style="position:absolute;width:0;height:0;">
+        <defs>
+            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+                <polygon points="0 0, 10 3.5, 0 7" fill="#667eea" />
+            </marker>
+            <marker id="arrowhead-selected" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+                <polygon points="0 0, 10 3.5, 0 7" fill="#4CAF50" />
+            </marker>
+        </defs>
+    </svg>
+
+    <div class="app">
+        <header class="app-header">
+            <div class="logo">
+                <span class="logo-icon">⚡</span>
+                <h1>task-flow</h1>
+            </div>
+            <div class="header-actions">
+                <button id="theme-toggle" class="icon-btn" title="テーマ切替">🌓</button>
+                <button id="help-btn" class="icon-btn" title="ヘルプ">❓</button>
+            </div>
+        </header>
+
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <button id="add-node-btn" class="tool-btn primary" title="新規タスクノード追加 (Ctrl+N)">
+                    <span>+</span> ノード追加
+                </button>
+                <button id="connect-mode-btn" class="tool-btn" title="接続モード (Ctrl+Shift+C)">
+                    <span>↗</span> 接続
+                </button>
+                <button id="delete-mode-btn" class="tool-btn danger" title="削除モード (Delete)">
+                    <span>🗑</span> 削除
+                </button>
+            </div>
+            <div class="toolbar-group">
+                <button id="save-btn" class="tool-btn" title="保存 (Ctrl+S)">
+                    <span>💾</span> 保存
+                </button>
+                <button id="load-btn" class="tool-btn" title="読み込み (Ctrl+O)">
+                    <span>📂</span> 開く
+                </button>
+                <button id="export-png-btn" class="tool-btn" title="PNG出力">
+                    <span>🖼</span> PNG
+                </button>
+                <button id="export-json-btn" class="tool-btn" title="JSON出力">
+                    <span>📄</span> JSON
+                </button>
+            </div>
+            <div class="toolbar-info" id="status-bar">
+                ノード: 0 | 接続: 0
+            </div>
+        </div>
+
+        <div class="canvas-wrapper">
+            <div id="canvas" class="canvas"></div>
+        </div>
+    </div>
+
+    <!-- ノード編集モーダル -->
+    <div id="node-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2>ノード編集</h2>
+            <div class="form-group">
+                <label for="node-title-input">タイトル</label>
+                <input type="text" id="node-title-input" placeholder="タスク名">
+            </div>
+            <div class="form-group">
+                <label for="node-desc-input">説明</label>
+                <textarea id="node-desc-input" placeholder="タスクの詳細説明" rows="3"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="node-deadline-input">期限</label>
+                    <input type="date" id="node-deadline-input">
+                </div>
+                <div class="form-group">
+                    <label for="node-priority-select">優先度</label>
+                    <select id="node-priority-select">
+                        <option value="low">低</option>
+                        <option value="medium" selected>中</option>
+                        <option value="high">高</option>
+                        <option value="critical">緊急</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="node-color-input">色</label>
+                <input type="color" id="node-color-input" value="#667eea">
+            </div>
+            <button id="node-save-btn" class="btn primary">保存</button>
+        </div>
+    </div>
+
+    <!-- ファイル読み込みモーダル -->
+    <div id="load-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2>フローチャートを開く</h2>
+            <p>保存済みのフローチャートを選択してください。</p>
+            <div id="save-list" class="save-list"></div>
+            <div class="form-group">
+                <input type="file" id="json-file-input" accept=".json">
+            </div>
+        </div>
+    </div>
+
+    <!-- 投げ銭バー（Donation） -->
+    <div class="donation-bar" id="donation-bar">
+        <p>☕ このツールが役に立ったら、コーヒーを1杯ごちそうしてください！</p>
+        <div class="donation-buttons">
+            <a href="https://ko-fi.com/" target="_blank" rel="noopener noreferrer" class="donation-btn kofi">
+                🎁 Ko-fiで支援
+            </a>
+            <a href="https://www.buymeacoffee.com/" target="_blank" rel="noopener noreferrer" class="donation-btn bmc">
+                ☕ Buy Me a Coffee
+            </a>
+        </div>
+    </div>
+
+    <script>
+    // Service Worker 登録
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js').catch(function(err) {
+        console.warn('Service Worker 登録に失敗:', err);
+      });
+    }
+    </script>
+    <script src="script.js"></script>
+</body>
+</html>
